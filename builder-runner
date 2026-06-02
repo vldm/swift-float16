@@ -12,18 +12,27 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "Running in ${SWIFT_IMAGE} (linux/amd64, volume: ${ROOT} -> /src)"
-echo "--- DOCKER ---"
-printf '+'
-printf ' %q' docker run --rm --platform linux/amd64 \
+# shellcheck source=docker/run-case.sh
+source "${ROOT}/docker/run-case.sh"
+
+if _runner_debug; then
+  echo "Running in ${SWIFT_IMAGE} (linux/amd64, volume: ${ROOT} -> /src)"
+  echo "--- DOCKER ---"
+  printf '+'
+  printf ' %q' docker run --rm --platform linux/amd64 \
+    -e "DEBUG=${DEBUG:-}" \
+    -v "${ROOT}:/src" \
+    -w /src \
+    "${SWIFT_IMAGE}" \
+    bash /src/docker/build-and-run.sh all
+  printf '\n'
+  echo
+else
+  echo "docker: ${SWIFT_IMAGE} (linux/amd64) → build-and-run.sh all"
+fi
+docker run --rm --platform linux/amd64 \
+  -e "DEBUG=${DEBUG:-}" \
   -v "${ROOT}:/src" \
   -w /src \
   "${SWIFT_IMAGE}" \
   bash /src/docker/build-and-run.sh all
-printf '\n'
-echo
-docker run --rm --platform linux/amd64 \
-  -v "${ROOT}:/src" \
-  -w /src \
-  "${SWIFT_IMAGE}" \
-  bash /src/docker/build-and-run.sh

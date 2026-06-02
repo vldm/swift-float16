@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run smoke test: native, then linux/x86_64 with SSE2, then without SSE2.
+# Run smoke test: native, x86_64±SSE2, linux 32-bit cross-build (informational).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -12,11 +12,11 @@ source "${ROOT}/docker/run-case.sh"
 OVERALL=0
 
 echo "########################################"
-echo "# 1/3  Native"
+echo "# 1/4  Native"
 echo "########################################"
 if command -v swift >/dev/null 2>&1; then
-  swift --version | head -1
-  echo
+  _runner_note "$(swift --version | head -1)"
+  _runner_note ""
   if ! run_case "Native" ".build-native"; then
     OVERALL=1
   fi
@@ -33,18 +33,22 @@ docker_run() {
     echo
     return 1
   fi
-  echo "--- DOCKER (starts container, then build-and-run.sh inside) ---"
-  printf '+'
-  printf ' %q' docker run --rm --platform linux/amd64 \
-    -v "${ROOT}:/src" \
-    -w /src \
-    "${SWIFT_IMAGE}" \
-    bash "/src/docker/build-and-run.sh" "${mode}"
-  printf '\n'
-  echo "  image: ${SWIFT_IMAGE}"
-  echo "  inner: bash /src/docker/build-and-run.sh ${mode}"
-  echo
+  if _runner_debug; then
+    echo "--- DOCKER ---"
+    printf '+'
+    printf ' %q' docker run --rm --platform linux/amd64 \
+      -e "DEBUG=${DEBUG:-}" \
+      -v "${ROOT}:/src" \
+      -w /src \
+      "${SWIFT_IMAGE}" \
+      bash "/src/docker/build-and-run.sh" "${mode}"
+    printf '\n'
+    echo
+  else
+    echo "docker: ${SWIFT_IMAGE} → build-and-run.sh ${mode}"
+  fi
   docker run --rm --platform linux/amd64 \
+    -e "DEBUG=${DEBUG:-}" \
     -v "${ROOT}:/src" \
     -w /src \
     "${SWIFT_IMAGE}" \
@@ -52,16 +56,21 @@ docker_run() {
 }
 
 echo "########################################"
-echo "# 2/3  linux x86_64 WITH SSE2"
+echo "# 2/4  linux x86_64 WITH SSE2"
 echo "########################################"
 if ! docker_run sse2; then
   OVERALL=1
 fi
 
 echo "########################################"
-echo "# 3/3  linux x86_64 WITHOUT SSE2"
+echo "# 3/4  linux x86_64 WITHOUT SSE2"
 echo "########################################"
 docker_run no-sse2 || true
+
+echo "########################################"
+echo "# 4/4  linux 32-bit (i686-unknown-linux-gnu)"
+echo "########################################"
+docker_run i686 || true
 
 echo "########################################"
 echo "#  Summary"
@@ -71,7 +80,7 @@ if [[ "${OVERALL}" -eq 0 ]]; then
 else
   echo "Native and/or x86_64 SSE2: FAILED (exit 1)"
 fi
-echo "x86_64 no-SSE2: see section 3 (informational)"
+echo "x86_64 no-SSE2 / linux i686: see sections 3–4 (informational)"
 echo
 
 exit "${OVERALL}"

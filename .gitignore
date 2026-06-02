@@ -3,6 +3,8 @@
 .build-native/
 .build-sse2/
 .build-no-sse2/
+.build-i686/
+.build-i586/
 .swiftpm/
 Packages/
 xcuserdata/
