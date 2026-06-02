@@ -1,5 +1,8 @@
 # Swift Package Manager
 .build/
+.build-native/
+.build-sse2/
+.build-no-sse2/
 .swiftpm/
 Packages/
 xcuserdata/

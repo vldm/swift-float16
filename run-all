@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Run smoke test: native, then linux/x86_64 with SSE2, then without SSE2.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+SWIFT_IMAGE="${SWIFT_DOCKER_IMAGE:-swift:6.0.3-jammy}"
+
+cd "${ROOT}"
+# shellcheck source=docker/run-case.sh
+source "${ROOT}/docker/run-case.sh"
+
+OVERALL=0
+
+echo "########################################"
+echo "# 1/3  Native"
+echo "########################################"
+if command -v swift >/dev/null 2>&1; then
+  swift --version | head -1
+  echo
+  if ! run_case "Native" ".build-native"; then
+    OVERALL=1
+  fi
+else
+  echo "RESULT: SKIPPED (swift not in PATH)"
+  echo
+  OVERALL=1
+fi
+
+docker_run() {
+  local mode="$1"
+  if ! command -v docker >/dev/null 2>&1; then
+    echo "RESULT: SKIPPED (docker not in PATH)"
+    echo
+    return 1
+  fi
+  echo "--- DOCKER (starts container, then build-and-run.sh inside) ---"
+  printf '+'
+  printf ' %q' docker run --rm --platform linux/amd64 \
+    -v "${ROOT}:/src" \
+    -w /src \
+    "${SWIFT_IMAGE}" \
+    bash "/src/docker/build-and-run.sh" "${mode}"
+  printf '\n'
+  echo "  image: ${SWIFT_IMAGE}"
+  echo "  inner: bash /src/docker/build-and-run.sh ${mode}"
+  echo
+  docker run --rm --platform linux/amd64 \
+    -v "${ROOT}:/src" \
+    -w /src \
+    "${SWIFT_IMAGE}" \
+    bash "/src/docker/build-and-run.sh" "${mode}"
+}
+
+echo "########################################"
+echo "# 2/3  linux x86_64 WITH SSE2"
+echo "########################################"
+if ! docker_run sse2; then
+  OVERALL=1
+fi
+
+echo "########################################"
+echo "# 3/3  linux x86_64 WITHOUT SSE2"
+echo "########################################"
+docker_run no-sse2 || true
+
+echo "########################################"
+echo "#  Summary"
+echo "########################################"
+if [[ "${OVERALL}" -eq 0 ]]; then
+  echo "Native + x86_64 SSE2: OK"
+else
+  echo "Native and/or x86_64 SSE2: FAILED (exit 1)"
+fi
+echo "x86_64 no-SSE2: see section 3 (informational)"
+echo
+
+exit "${OVERALL}"

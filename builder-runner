@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Docker builder-runner: linux/x86_64 smoke test WITH and WITHOUT SSE2 flags.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+SWIFT_IMAGE="${SWIFT_DOCKER_IMAGE:-swift:6.0.3-jammy}"
+
+cd "$ROOT"
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "error: docker not found in PATH" >&2
+  exit 1
+fi
+
+echo "Running in ${SWIFT_IMAGE} (linux/amd64, volume: ${ROOT} -> /src)"
+echo "--- DOCKER ---"
+printf '+'
+printf ' %q' docker run --rm --platform linux/amd64 \
+  -v "${ROOT}:/src" \
+  -w /src \
+  "${SWIFT_IMAGE}" \
+  bash /src/docker/build-and-run.sh all
+printf '\n'
+echo
+docker run --rm --platform linux/amd64 \
+  -v "${ROOT}:/src" \
+  -w /src \
+  "${SWIFT_IMAGE}" \
+  bash /src/docker/build-and-run.sh
